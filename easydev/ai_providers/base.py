@@ -26,17 +26,25 @@ class AIMessage:
 class BaseAIProvider(ABC):
     """Базовый класс для всех AI провайдеров."""
 
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(self, config: Dict[str, Any], role: Optional[str] = None):
         """Инициализация провайдера.
 
         Args:
             config: Конфигурация провайдера
+            role: Роль для специализированного поведения (autocomplete, refactor, review, etc.)
         """
         self.config = config
         self.name = config.get("name", "unknown")
         self.model_name = config.get("model_name")
-        self.system_prompt = config.get("system_prompt")
+        self.role = role
         self.parameters = config.get("parameters", {})
+        
+        # Определяем системный промпт на основе роли
+        roles = config.get("roles", {})
+        if role and roles and role in roles:
+            self.system_prompt = roles[role]
+        else:
+            self.system_prompt = config.get("system_prompt")
 
     @abstractmethod
     def generate_text(self, prompt: str, **kwargs) -> AIResponse:
@@ -77,11 +85,9 @@ class BaseAIProvider(ABC):
         Returns:
             Ответ с сгенерированным кодом
         """
-        if language:
-            full_prompt = f"Напиши код на {language}:\n{prompt}"
-        else:
-            full_prompt = f"Напиши код:\n{prompt}"
-
+        from ..prompts import get_method_prompt
+        
+        full_prompt = get_method_prompt("generate_code", prompt=prompt, language=language)
         return self.generate_text(full_prompt, **kwargs)
 
     def refactor_code(self, code: str, prompt: str, **kwargs) -> AIResponse:
@@ -95,15 +101,9 @@ class BaseAIProvider(ABC):
         Returns:
             Ответ с рефакторингом
         """
-        full_prompt = f"""Рефактор следующего кода согласно инструкции: {prompt}
-
-Исходный код:
-```
-{code}
-```
-
-Предоставь только рефакторинг кода без дополнительных объяснений."""
-
+        from ..prompts import get_method_prompt
+        
+        full_prompt = get_method_prompt("refactor_code", code=code, instructions=prompt)
         return self.generate_text(full_prompt, **kwargs)
 
     def debug_code(
@@ -119,15 +119,10 @@ class BaseAIProvider(ABC):
         Returns:
             Ответ с решением проблемы
         """
-        prompt_parts = ["Найди и исправь ошибки в следующем коде:"]
-        prompt_parts.append(f"\nКод:\n```\n{code}\n```")
-
-        if error_log:
-            prompt_parts.append(f"\nЛог ошибки:\n```\n{error_log}\n```")
-
-        prompt_parts.append("\nПредоставь исправленный код и объяснение проблемы.")
-
-        return self.generate_text("\n".join(prompt_parts), **kwargs)
+        from ..prompts import get_method_prompt
+        
+        full_prompt = get_method_prompt("debug_code", code=code, error_log=error_log)
+        return self.generate_text(full_prompt, **kwargs)
 
     def explain_code(self, code: str, **kwargs) -> AIResponse:
         """Объяснение кода.
@@ -139,15 +134,10 @@ class BaseAIProvider(ABC):
         Returns:
             Ответ с объяснением
         """
-        prompt = f"""Объясни следующий код:
-
-```
-{code}
-```
-
-Предоставь подробное объяснение того, что делает этот код."""
-
-        return self.generate_text(prompt, **kwargs)
+        from ..prompts import get_method_prompt
+        
+        full_prompt = get_method_prompt("explain_code", code=code)
+        return self.generate_text(full_prompt, **kwargs)
 
     def generate_documentation(
         self, code: str, language: Optional[str] = None, **kwargs
@@ -162,14 +152,10 @@ class BaseAIProvider(ABC):
         Returns:
             Ответ с документацией
         """
-        if language:
-            prompt = f"Создай документацию для следующего {language} кода в соответствующем формате (docstring для Python, JSDoc для JavaScript и т.д.):"
-        else:
-            prompt = "Создай документацию для следующего кода:"
-
-        prompt += f"\n\n```\n{code}\n```"
-
-        return self.generate_text(prompt, **kwargs)
+        from ..prompts import get_method_prompt
+        
+        full_prompt = get_method_prompt("generate_documentation", code=code, language=language)
+        return self.generate_text(full_prompt, **kwargs)
 
     def generate_tests(
         self, code: str, framework: Optional[str] = None, **kwargs
@@ -184,14 +170,10 @@ class BaseAIProvider(ABC):
         Returns:
             Ответ с тестами
         """
-        if framework:
-            prompt = f"Создай юнит-тесты для следующего кода используя {framework}:"
-        else:
-            prompt = "Создай юнит-тесты для следующего кода:"
-
-        prompt += f"\n\n```\n{code}\n```"
-
-        return self.generate_text(prompt, **kwargs)
+        from ..prompts import get_method_prompt
+        
+        full_prompt = get_method_prompt("generate_tests", code=code, framework=framework)
+        return self.generate_text(full_prompt, **kwargs)
 
     def review_code(
         self, code: str, guidelines: Optional[str] = None, **kwargs
@@ -206,17 +188,10 @@ class BaseAIProvider(ABC):
         Returns:
             Ответ с результатами ревью
         """
-        prompt_parts = ["Проведи ревью следующего кода:"]
-        prompt_parts.append(f"\n```\n{code}\n```")
-
-        if guidelines:
-            prompt_parts.append(f"\nРуководства/стандарты:\n{guidelines}")
-
-        prompt_parts.append(
-            "\nПредоставь конструктивную критику и предложения по улучшению."
-        )
-
-        return self.generate_text("\n".join(prompt_parts), **kwargs)
+        from ..prompts import get_method_prompt
+        
+        full_prompt = get_method_prompt("review_code", code=code, guidelines=guidelines)
+        return self.generate_text(full_prompt, **kwargs)
 
     def _prepare_messages(self, user_message: str) -> List[AIMessage]:
         """Подготовка сообщений с учетом системного промпта.

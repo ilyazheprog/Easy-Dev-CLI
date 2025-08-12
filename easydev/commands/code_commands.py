@@ -2,6 +2,7 @@
 
 import click
 import os
+import time
 from typing import Optional, List
 from ..config_manager import ConfigManager
 from ..ai_providers.openai import OpenAIProvider
@@ -10,19 +11,23 @@ from ..utils.file_utils import (
     write_file_content,
     extract_code_from_response,
 )
+from ..utils.code_context import CodeContext, create_completion_prompt
+from ..utils.file_watcher import LiveCodeAssistant
 from ..utils.response_utils import (
     is_response_incomplete,
     create_continuation_prompt,
     merge_continued_response,
 )
+from ..prompts import get_role_prompt
 
 
-def get_ai_provider(config_manager: ConfigManager, ai_name: Optional[str] = None):
+def get_ai_provider(config_manager: ConfigManager, ai_name: Optional[str] = None, role: Optional[str] = None):
     """Получение провайдера ИИ.
 
     Args:
         config_manager: Менеджер конфигурации
         ai_name: Имя ИИ-модели (если None, используется модель по умолчанию)
+        role: Роль для специализированного поведения (autocomplete, refactor, review, etc.)
 
     Returns:
         Провайдер ИИ
@@ -49,7 +54,7 @@ def get_ai_provider(config_manager: ConfigManager, ai_name: Optional[str] = None
                 f"API ключ не найден. Укажите --api-key или --api-key-env при добавлении модели"
             )
 
-        return OpenAIProvider(model_config.__dict__, api_key)
+        return OpenAIProvider(model_config.__dict__, api_key, role)
     else:
         raise click.ClickException(
             f"Тип ИИ '{model_config.type}' пока не поддерживается"
@@ -275,7 +280,7 @@ def refactor(
     config_manager = ConfigManager()
 
     try:
-        provider = get_ai_provider(config_manager, ai)
+        provider = get_ai_provider(config_manager, ai, role="refactor")
 
         # Чтение исходного кода
         original_code = read_file_content(file_path)
@@ -406,7 +411,7 @@ def debug(file_path: str, log: Optional[str], ai: Optional[str]):
     config_manager = ConfigManager()
 
     try:
-        provider = get_ai_provider(config_manager, ai)
+        provider = get_ai_provider(config_manager, ai, role="debug")
 
         # Чтение кода
         code = read_file_content(file_path)
@@ -713,3 +718,275 @@ def doc(file_path: str, lang: Optional[str], output: Optional[str], ai: Optional
         raise
     except Exception as e:
         raise click.ClickException(f"Ошибка генерации документации: {e}")
+
+
+@code_group.command()
+@click.argument('file_path', type=click.Path(exists=True))
+@click.argument('line_number', type=int)
+@click.option('--column', type=int, default=0, help='Позиция курсора в строке (0-based)')
+@click.option('--ai', help='Имя ИИ-модели для использования')
+@click.option('--suggestions', type=int, default=3, help='Количество предложений')
+@click.option('--no-stream', is_flag=True, help='Отключить потоковый вывод')
+def complete(file_path: str, line_number: int, column: int, ai: Optional[str], 
+             suggestions: int, no_stream: bool):
+    """Умные подсказки кода на основе контекста файла.
+    
+    Анализирует контекст кода и предлагает умные продолжения.
+    
+    Примеры:
+        easy-dev-cli code complete main.py 42 --column 15
+        easy-dev-cli code complete utils.py 120 --suggestions 5
+    """
+    
+    config_manager = ConfigManager()
+    
+    try:
+        # Анализируем контекст кода
+        context_analyzer = CodeContext(file_path, line_number, column)
+        context = context_analyzer.get_completion_context()
+        completion_type = context_analyzer.suggest_completion_type()
+        
+        click.echo(f"🔍 Анализирую контекст файла {file_path}")
+        click.echo(f"📍 Строка {line_number}, позиция {column}")
+        click.echo(f"🎯 Тип подсказки: {completion_type}")
+        
+        # Показываем текущий контекст
+        if context['function_context']:
+            func = context['function_context']
+            click.echo(f"🔧 Внутри функции: {func['name']}()")
+        
+        if context['class_context']:
+            cls = context['class_context']
+            click.echo(f"🏗️ Внутри класса: {cls['name']}")
+        
+        # Получаем ИИ провайдер со специализированной ролью
+        provider = get_ai_provider(config_manager, ai, role="autocomplete")
+        
+        # Создаем промпт для ИИ
+        ai_prompt = create_completion_prompt(context)
+        
+        click.echo("\n🤖 Генерирую умные подсказки...")
+        
+        # Генерируем подсказки
+        use_streaming = not no_stream and hasattr(provider, 'generate_text_stream')
+        
+        if use_streaming:
+            # Потоковый режим
+            import asyncio
+            from rich.console import Console
+            from rich.live import Live
+            from rich.text import Text
+            
+            console = Console()
+            
+            async def stream_completion():
+                full_content = ""
+                text = Text()
+                
+                with Live(text, console=console, refresh_per_second=10) as live:
+                    async for chunk in provider.generate_text_stream(ai_prompt):
+                        full_content += chunk
+                        text = Text(full_content)
+                        live.update(text)
+                
+                return full_content
+            
+            response_content = asyncio.run(stream_completion())
+            
+            # Создаем фиктивный ответ
+            class StreamResponse:
+                def __init__(self, content):
+                    self.content = content
+            
+            response = StreamResponse(response_content)
+        else:
+            # Обычный режим
+            response = provider.generate_text(ai_prompt)
+        
+        # Обрабатываем ответ
+        suggestions_text = response.content.strip()
+        
+        # Показываем предложения
+        click.echo("\n💡 Умные подсказки:")
+        click.echo("=" * 50)
+        
+        # Разбиваем на отдельные предложения если их несколько
+        if '\n---\n' in suggestions_text:
+            individual_suggestions = suggestions_text.split('\n---\n')[:suggestions]
+        else:
+            individual_suggestions = [suggestions_text]
+        
+        for i, suggestion in enumerate(individual_suggestions, 1):
+            click.echo(f"\n💡 Предложение {i}:")
+            click.echo("-" * 30)
+            click.echo(suggestion.strip())
+        
+        # Показать контекст для отладки (опционально)
+        if context.get('incomplete_line'):
+            click.echo(f"\n🔧 Незавершенная строка: '{context['incomplete_line']}'")
+        
+    except Exception as e:
+        raise click.ClickException(f"Ошибка генерации подсказок: {e}")
+
+
+@code_group.command()
+@click.argument('file_path', type=click.Path(exists=True))
+@click.option('--ai', help='Имя ИИ-модели для использования')
+@click.option('--mode', type=click.Choice(['comment', 'separate_file', 'stdout', 'auto']), 
+              default='auto', help='Режим отображения подсказок')
+@click.option('--manual', is_flag=True, help='Ручной режим (только уведомления)')
+@click.option('--cleanup', is_flag=True, help='Удалить все AI подсказки из файла')
+def watch(file_path: str, ai: Optional[str], mode: str, manual: bool, cleanup: bool):
+    """Отслеживание файла для автоматических подсказок кода.
+    
+    Мониторит изменения в файле и автоматически предлагает продолжения кода
+    на основе контекста. Подсказки могут вставляться как комментарии,
+    сохраняться в отдельный файл или выводиться в консоль.
+    
+    Режимы подсказок:
+    - auto: Автоматическая вставка кода (по умолчанию)
+    - comment: Вставка как комментарии в файл
+    - separate_file: Сохранение в отдельный .md файл
+    - stdout: Вывод в консоль
+    
+    Примеры:
+        easy-dev-cli code watch main.py
+        easy-dev-cli code watch utils.py --mode separate_file
+        easy-dev-cli code watch api.py --manual
+        easy-dev-cli code watch file.py --cleanup
+    """
+    
+    config_manager = ConfigManager()
+    
+    try:
+        # Очистка подсказок
+        if cleanup:
+            assistant = LiveCodeAssistant(None)
+            assistant.cleanup_suggestions(file_path)
+            return
+        
+        # Получаем ИИ провайдер
+        provider = get_ai_provider(config_manager, ai)
+        
+        # Создаем помощника
+        assistant = LiveCodeAssistant(provider)
+        
+        # Запускаем отслеживание
+        auto_insert = not manual
+        success = assistant.start_watching(file_path, auto_insert, mode)
+        
+        if not success:
+            raise click.ClickException("Не удалось запустить отслеживание файла")
+        
+        if manual:
+            click.echo("📋 Ручной режим: будут показываться только уведомления об изменениях")
+        else:
+            click.echo("🤖 Автоматический режим: подсказки будут генерироваться автоматически")
+        
+        click.echo("⌨️  Нажмите Ctrl+C для остановки отслеживания")
+        
+        try:
+            # Бесконечный цикл ожидания
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            click.echo("\n👋 Остановка отслеживания...")
+            assistant.stop_watching()
+            click.echo("✅ Отслеживание завершено")
+    
+    except KeyboardInterrupt:
+        click.echo("\n👋 Отслеживание прервано пользователем")
+    except Exception as e:
+        raise click.ClickException(f"Ошибка отслеживания файла: {e}")
+
+
+@code_group.command()
+@click.argument('file_path', type=click.Path(exists=True))
+@click.option('--preview', is_flag=True, help='Только показать подсказки без применения')
+def apply(file_path: str, preview: bool):
+    """Применяет AI подсказки из файла к коду.
+    
+    Находит все AI_SUGGESTION комментарии в файле и применяет их к коду,
+    заменяя комментарии на предложенный код.
+    
+    Примеры:
+        easy-dev-cli code apply main.py
+        easy-dev-cli code apply utils.py --preview
+    """
+    try:
+        from ..utils.file_watcher import LiveCodeAssistant
+        
+        # Читаем содержимое файла
+        with open(file_path, 'r', encoding='utf-8') as f:
+            lines = f.readlines()
+        
+        suggestions_found = []
+        new_lines = []
+        i = 0
+        
+        while i < len(lines):
+            line = lines[i].strip()
+            
+            # Ищем AI подсказки
+            if "AI_SUGGESTION:" in line:
+                # Извлекаем подсказку
+                suggestion_text = line.split("AI_SUGGESTION:")[-1].strip()
+                
+                # Пропускаем следующую строку с инструкцией
+                if i + 1 < len(lines) and "Для применения:" in lines[i + 1]:
+                    i += 1  # Пропускаем инструкцию
+                
+                if suggestion_text:
+                    suggestions_found.append({
+                        'line': i + 1,
+                        'text': suggestion_text,
+                        'original_line': lines[i]
+                    })
+                    
+                    if not preview:
+                        # Применяем подсказку (заменяем комментарий на код)
+                        indent = lines[i][:len(lines[i]) - len(lines[i].lstrip())]
+                        new_lines.append(f"{indent}{suggestion_text}\n")
+                    
+                i += 1
+                continue
+            
+            # Пропускаем строки с инструкциями применения  
+            elif "Для применения:" in line:
+                i += 1
+                continue
+            
+            # Обычные строки добавляем как есть
+            else:
+                if not preview:
+                    new_lines.append(lines[i])
+                i += 1
+        
+        if not suggestions_found:
+            click.echo("❌ AI подсказки не найдены в файле")
+            return
+        
+        # Показываем найденные подсказки
+        click.echo(f"🔍 Найдено подсказок: {len(suggestions_found)}")
+        for sugg in suggestions_found:
+            click.echo(f"  📍 Строка {sugg['line']}: {sugg['text']}")
+        
+        if preview:
+            click.echo("\n👀 Режим предварительного просмотра - изменения не применены")
+            return
+        
+        # Применяем изменения
+        if click.confirm(f"\n✅ Применить {len(suggestions_found)} подсказок?"):
+            with open(file_path, 'w', encoding='utf-8') as f:
+                f.writelines(new_lines)
+            
+            click.echo(f"🎉 Подсказки применены к файлу {file_path}")
+            
+            # Очищаем оставшиеся AI комментарии
+            assistant = LiveCodeAssistant(None)
+            assistant.cleanup_suggestions(file_path)
+        else:
+            click.echo("❌ Применение отменено")
+    
+    except Exception as e:
+        raise click.ClickException(f"Ошибка применения подсказок: {e}")

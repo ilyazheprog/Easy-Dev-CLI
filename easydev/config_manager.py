@@ -20,11 +20,14 @@ class AIModelConfig:
     model_name: Optional[str] = None
     description: Optional[str] = None
     system_prompt: Optional[str] = None  # Системный промпт
+    roles: Optional[Dict[str, str]] = None  # Специализированные роли для разных задач
     parameters: Optional[Dict[str, Any]] = None
 
     def __post_init__(self):
         if self.parameters is None:
             self.parameters = {}
+        if self.roles is None:
+            self.roles = {}
 
 
 @dataclass
@@ -250,6 +253,60 @@ class ConfigManager:
             return os.getenv(model_config.api_key_env)
 
         return None
+
+    def get_role_prompt(self, model_config: AIModelConfig, role: str) -> Optional[str]:
+        """Получение промпта для специальной роли.
+        
+        Args:
+            model_config: Конфигурация ИИ-модели
+            role: Название роли (autocomplete, refactor, review, etc.)
+            
+        Returns:
+            Промпт для роли или None если роль не найдена
+        """
+        if model_config.roles and role in model_config.roles:
+            return model_config.roles[role]
+        return None
+
+    def set_role_prompt(self, model_name: str, role: str, prompt: str) -> bool:
+        """Установка промпта для роли.
+        
+        Args:
+            model_name: Имя модели
+            role: Название роли
+            prompt: Текст промпта
+            
+        Returns:
+            True если промпт установлен успешно, False если модель не найдена
+        """
+        model = self.get_ai_model(model_name)
+        if model is None:
+            return False
+        
+        if model.roles is None:
+            model.roles = {}
+        
+        model.roles[role] = prompt
+        self.save_config()
+        return True
+
+    def remove_role_prompt(self, model_name: str, role: str) -> bool:
+        """Удаление промпта роли.
+        
+        Args:
+            model_name: Имя модели
+            role: Название роли
+            
+        Returns:
+            True если промпт удален, False если модель или роль не найдены
+        """
+        model = self.get_ai_model(model_name)
+        if model is None or model.roles is None or role not in model.roles:
+            return False
+        
+        del model.roles[role]
+        self.save_config()
+        return True
 
     def init_project_config(self, project_dir: Optional[str] = None) -> str:
         """Инициализация проектной конфигурации.

@@ -4,6 +4,7 @@ import click
 from pathlib import Path
 from typing import Optional
 from ..config_manager import ConfigManager, AIModelConfig
+from ..prompts import get_role_prompt, list_available_roles
 from ..ai_providers.openai import OpenAIProvider
 
 
@@ -214,6 +215,204 @@ def test_ai(name: Optional[str]):
 
     except Exception as e:
         click.echo(f"❌ Ошибка тестирования: {e}", err=True)
+
+
+@config_group.command()
+@click.argument("model_name")
+@click.argument("role")
+@click.argument("prompt", required=False)
+@click.option("--preset", is_flag=True, help="Использовать предустановленный промпт")
+def set_role(model_name: str, role: str, prompt: Optional[str], preset: bool):
+    """Установка промпта для специализированной роли ИИ.
+    
+    Роли позволяют настроить поведение ИИ для разных типов задач:
+    - autocomplete: Автодополнение кода
+    - refactor: Рефакторинг кода
+    - review: Код-ревью
+    - debug: Отладка и поиск ошибок
+    - test: Генерация тестов
+    - document: Создание документации
+    - explain: Объяснение кода
+    - optimize: Оптимизация производительности
+    - security: Анализ безопасности
+    
+    Примеры:
+        easy-dev-cli config set-role gpt-4 autocomplete --preset
+        easy-dev-cli config set-role gpt-4 refactor "Ты специалист по рефакторингу..."
+    """
+    config_manager = ConfigManager()
+    
+    try:
+        # Если используется предустановленный промпт
+        if preset:
+            preset_prompt = get_role_prompt(role)
+            if not preset_prompt:
+                available_roles = ", ".join(list_available_roles())
+                raise click.ClickException(
+                    f"Предустановленная роль '{role}' не найдена. "
+                    f"Доступные роли: {available_roles}"
+                )
+            final_prompt = preset_prompt
+            click.echo(f"📋 Использую предустановленный промпт для роли '{role}'")
+        else:
+            if not prompt:
+                raise click.ClickException("Укажите промпт или используйте --preset для предустановленного")
+            final_prompt = prompt
+        
+        success = config_manager.set_role_prompt(model_name, role, final_prompt)
+        if success:
+            click.echo(f"✅ Роль '{role}' для модели '{model_name}' установлена")
+        else:
+            raise click.ClickException(f"ИИ-модель '{model_name}' не найдена")
+    except Exception as e:
+        raise click.ClickException(f"Ошибка установки роли: {e}")
+
+
+@config_group.command()
+@click.argument("model_name")
+@click.argument("role")
+def remove_role(model_name: str, role: str):
+    """Удаление промпта роли ИИ.
+    
+    Примеры:
+        easy-dev-cli config remove-role gpt-4 autocomplete
+        easy-dev-cli config remove-role claude refactor
+    """
+    config_manager = ConfigManager()
+    
+    try:
+        success = config_manager.remove_role_prompt(model_name, role)
+        if success:
+            click.echo(f"✅ Роль '{role}' для модели '{model_name}' удалена")
+        else:
+            raise click.ClickException(f"Роль '{role}' для модели '{model_name}' не найдена")
+    except Exception as e:
+        raise click.ClickException(f"Ошибка удаления роли: {e}")
+
+
+@config_group.command()
+@click.argument("model_name", required=False)
+def list_roles(model_name: Optional[str]):
+    """Список ролей ИИ.
+    
+    Примеры:
+        easy-dev-cli config list-roles
+        easy-dev-cli config list-roles gpt-4
+    """
+    config_manager = ConfigManager()
+    
+    try:
+        if model_name:
+            # Показать роли конкретной модели
+            model = config_manager.get_ai_model(model_name)
+            if not model:
+                raise click.ClickException(f"ИИ-модель '{model_name}' не найдена")
+            
+            click.echo(f"🤖 Роли для модели '{model_name}':")
+            if model.roles:
+                for role, prompt in model.roles.items():
+                    click.echo(f"  📋 {role}: {prompt[:80]}{'...' if len(prompt) > 80 else ''}")
+            else:
+                click.echo("  Роли не настроены")
+        else:
+            # Показать роли всех моделей
+            models = config_manager.list_ai_models()
+            if not models:
+                click.echo("❌ ИИ-модели не настроены")
+                return
+            
+            for model in models:
+                click.echo(f"\n🤖 Модель: {model.name}")
+                if model.roles:
+                    for role, prompt in model.roles.items():
+                        click.echo(f"  📋 {role}: {prompt[:80]}{'...' if len(prompt) > 80 else ''}")
+                else:
+                    click.echo("  Роли не настроены")
+    except Exception as e:
+        raise click.ClickException(f"Ошибка отображения ролей: {e}")
+
+
+@config_group.command()
+def list_preset_roles():
+    """Список предустановленных ролей ИИ.
+    
+    Показывает все доступные предустановленные роли с их описаниями.
+    """
+    try:
+        from ..prompts import DEFAULT_ROLES
+        
+        click.echo("🤖 Предустановленные роли ИИ:\n")
+        
+        for role, prompt in DEFAULT_ROLES.items():
+            # Извлекаем первую строку описания
+            first_line = prompt.split('\n')[0] if prompt else "Без описания"
+            click.echo(f"📋 {role}")
+            click.echo(f"   {first_line}")
+            click.echo()
+        
+        click.echo("💡 Используйте 'easy-dev-cli config set-role <модель> <роль> --preset' для установки")
+        
+    except Exception as e:
+        raise click.ClickException(f"Ошибка отображения предустановленных ролей: {e}")
+
+
+@config_group.command()
+@click.argument("model_name")
+@click.option("--roles", multiple=True, help="Роли для установки (по умолчанию все основные)")
+def setup_roles(model_name: str, roles: tuple):
+    """Быстрая установка предустановленных ролей для модели.
+    
+    Устанавливает основные роли разработки или указанные роли.
+    
+    Примеры:
+        easy-dev-cli config setup-roles gpt-4
+        easy-dev-cli config setup-roles gpt-4 --roles autocomplete --roles refactor
+    """
+    config_manager = ConfigManager()
+    
+    try:
+        # Проверяем существование модели
+        model = config_manager.get_ai_model(model_name)
+        if not model:
+            raise click.ClickException(f"ИИ-модель '{model_name}' не найдена")
+        
+        # Определяем роли для установки
+        if roles:
+            roles_to_setup = list(roles)
+        else:
+            # Основные роли разработки
+            roles_to_setup = ["autocomplete", "refactor", "review", "debug", "test", "document", "explain"]
+        
+        click.echo(f"🚀 Настройка ролей для модели '{model_name}'...")
+        
+        installed_count = 0
+        failed_roles = []
+        
+        for role in roles_to_setup:
+            preset_prompt = get_role_prompt(role)
+            if preset_prompt:
+                success = config_manager.set_role_prompt(model_name, role, preset_prompt)
+                if success:
+                    click.echo(f"  ✅ {role}")
+                    installed_count += 1
+                else:
+                    failed_roles.append(role)
+                    click.echo(f"  ❌ {role} (ошибка установки)")
+            else:
+                failed_roles.append(role)
+                click.echo(f"  ❌ {role} (роль не найдена)")
+        
+        # Итоговый отчет
+        click.echo(f"\n📊 Результат:")
+        click.echo(f"✅ Установлено ролей: {installed_count}")
+        if failed_roles:
+            click.echo(f"❌ Неудачных установок: {len(failed_roles)} ({', '.join(failed_roles)})")
+        
+        if installed_count > 0:
+            click.echo(f"\n🎉 Модель '{model_name}' готова к работе!")
+            
+    except Exception as e:
+        raise click.ClickException(f"Ошибка настройки ролей: {e}")
 
 
 @config_group.command("init")

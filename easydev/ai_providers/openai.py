@@ -11,14 +11,15 @@ from .base import BaseAIProvider, AIResponse, AIMessage
 class OpenAIProvider(BaseAIProvider):
     """Провайдер для OpenAI API."""
 
-    def __init__(self, config: Dict[str, Any], api_key: str):
+    def __init__(self, config: Dict[str, Any], api_key: str, role: Optional[str] = None):
         """Инициализация OpenAI провайдера.
 
         Args:
             config: Конфигурация провайдера
             api_key: API ключ OpenAI
+            role: Роль для специализированного поведения
         """
-        super().__init__(config)
+        super().__init__(config, role)
         self.api_key = api_key
         self.base_url = config.get("url", "https://api.openai.com/v1/chat/completions")
         self.model = config.get("model_name", "gpt-3.5-turbo")

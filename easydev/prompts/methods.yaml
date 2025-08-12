@@ -1,0 +1,61 @@
+---
+# Промпты для методов AI провайдера
+methods:
+  generate_code:
+    name: "Генерация кода"
+    templates:
+      with_language: "Напиши код на {language}:\n<prompt>{prompt}</prompt>"
+      without_language: "Напиши код:\n<prompt>{prompt}</prompt>"
+
+  refactor_code:
+    name: "Рефакторинг кода"
+    template: |
+      Рефактор следующего кода согласно инструкции: <instructions>{instructions}</instructions>
+
+      Исходный код:
+      <code>
+      {code}
+      </code>
+
+      Предоставь только рефакторинг кода без дополнительных объяснений.
+
+  debug_code:
+    name: "Отладка кода"
+    templates:
+      base: "Найди и исправь ошибки в следующем коде:"
+      code_section: "\nКод:\n<code>{code}</code>"
+      error_section: "\nЛог ошибки:\n<code>{error_log}</code>"
+      instruction: "\nПредоставь исправленный код и объяснение проблемы."
+
+  explain_code:
+    name: "Объяснение кода"
+    template: |
+      Объясни следующий код:
+
+      <code>
+      {code}
+      </code>
+
+      Предоставь подробное объяснение того, что делает этот код.
+
+  generate_documentation:
+    name: "Генерация документации"
+    templates:
+      with_language: "Создай документацию для следующего {language} кода в соответствующем формате (docstring для Python, JSDoc для JavaScript и т.д.):"
+      without_language: "Создай документацию для следующего кода:"
+      code_section: "\n\n<code>{code}</code>"
+
+  generate_tests:
+    name: "Генерация тестов"
+    templates:
+      with_framework: "Создай юнит-тесты для следующего кода используя {framework}:"
+      without_framework: "Создай юнит-тесты для следующего кода:"
+      code_section: "\n\n<code>{code}</code>"
+
+  review_code:
+    name: "Ревью кода"
+    templates:
+      base: "Проведи ревью следующего кода:"
+      code_section: "\n<code>{code}</code>"
+      guidelines_section: "\nРуководства/стандарты:\n{guidelines}"
+      instruction: "\nПредоставь конструктивную критику и предложения по улучшению."
