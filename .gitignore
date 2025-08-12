@@ -1,0 +1,46 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+*.pyo
+*.pyd
+build/
+dist/
+wheels/
+*.egg-info
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test files
+*.test.py
+test_*.py
+*_test.py
+
+# Backup files
+*.backup
+*.bak
+*.orig
+
+# Easy Dev CLI configuration
+.easy-dev/
+
+# Temporary files
+*.tmp
+*.temp
+activate.sh
+SETUP.md
+TECHNICAL_SPEC.md

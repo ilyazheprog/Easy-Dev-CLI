@@ -1,0 +1,63 @@
+[project]
+name = "easy-dev-cli"
+version = "0.0.1-alpha12082025"
+description = "Консольный интерфейс для разработки с ИИ и потоковыми ответами"
+readme = "README.md"
+authors = [
+    { name = "Илья Женецкий", email = "ilyazheprog@gmail.com" }
+]
+keywords = ["ai", "cli", "development", "code-generation", "openai", "streaming"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Code Generators",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Utilities",
+]
+requires-python = ">=3.8"
+
+dependencies = [
+    "click>=8.0.0",
+    "requests>=2.25.0",
+    "aiohttp>=3.8.0",
+    "rich>=13.0.0",
+]
+
+[project.urls]
+homepage = "https://github.com/ilyazheprog/Easy-Dev-CLI"
+repository = "https://github.com/ilyazheprog/Easy-Dev-CLI"
+documentation = "https://github.com/ilyazheprog/Easy-Dev-CLI/blob/main/docs/quick_start.md"
+issues = "https://github.com/ilyazheprog/Easy-Dev-CLI/issues"
+
+[project.scripts]
+easy-dev-cli = "easydev.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=6.0.0",
+    "black>=21.0.0",
+    "flake8>=3.8.0",
+    "mypy>=0.800",
+]
+
+[tool.uv.sources]
+
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=6.0.0",
+    "black>=21.0.0", 
+    "flake8>=3.8.0",
+    "mypy>=0.800",
+]
