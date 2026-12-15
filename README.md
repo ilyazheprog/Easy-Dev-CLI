@@ -1,170 +1,53 @@
-# Easy Dev CLI - AI Code Weaver
+**English** · [Русский](README.ru.md)
 
-**Консольный интерфейс для разработки с настраиваемыми ИИ и потоковыми ответами в реальном времени.**
+# Easy Dev CLI
 
-Easy Dev CLI - это мощный инструмент командной строки, который интегрирует искусственный интеллект в процесс разработки. Он автоматизирует рутинные задачи кодирования, предоставляя разработчикам интуитивный интерфейс для работы с различными ИИ-моделями.
+[![CI](https://github.com/ilyazheprog/Easy-Dev-CLI/actions/workflows/ci.yml/badge.svg)](https://github.com/ilyazheprog/Easy-Dev-CLI/actions/workflows/ci.yml)
 
-## ✨ Основные возможности
+An experimental Python command-line tool for working on one file at a time. Ask for an explanation, stream a proposed change or generate tests and inspect them before saving. Prompts can include selected files. Terminal messages are in Russian.
 
-### 🤖 ИИ-интеграция
-- **Настраиваемые модели**: Поддержка OpenAI (GPT-4, GPT-3.5) и других API-based моделей
-- **Гибкая конфигурация**: Глобальные и проектные настройки
-- **Системные промпты**: Настройка поведения ИИ под ваши нужды
-- **API ключи**: Безопасное хранение через переменные окружения или конфигурацию
+## Try it offline
 
-### 🌊 Потоковые ответы
-- **Реальное время**: Видите генерацию кода по мере создания
-- **Умное продолжение**: Автоматическое определение и продолжение неполных ответов
-- **Интерактивность**: Возможность остановить или продолжить генерацию
-- **Красивый вывод**: Rich-интерфейс с анимацией и прогрессом
+From a clean checkout with Python 3.12 and uv, explore the commands and run the regression tests. No API key is needed for these steps.
 
-### 🛠️ Инструменты разработки
-- **Генерация кода**: От простых функций до сложных архитектур
-- **Рефакторинг**: Улучшение существующего кода с резервными копиями
-- **Тестирование**: Автоматическая генерация unit-тестов
-- **Отладка**: Анализ ошибок и предложение решений
-- **Документация**: Создание комментариев и документации
-- **Код-ревью**: Анализ качества и архитектуры кода
+```sh
+git clone https://github.com/ilyazheprog/Easy-Dev-CLI.git
+cd Easy-Dev-CLI
+uv sync --frozen --no-dev
+uv run --frozen --no-dev easy-dev-cli code --help
+uv run --frozen --no-dev python -m unittest discover -s tests -p 'check_*.py'
+```
 
-## 🚀 Быстрый старт
+## Configure one project
 
-```bash
-# Установка
-git clone https://github.com/your-repo/easy_dev_cli
-cd easy_dev_cli
-uv sync && uv pip install -e .
+Activate the environment in your shell. On Linux and macOS, run `. .venv/bin/activate`. In PowerShell, run `.venv\Scripts\Activate.ps1`.
 
-# Активация
-source .venv/bin/activate
+Use a trusted project directory. The CLI looks for `.easy-dev/config.json` in the current directory and its parents before using the global settings in your home directory. Check the endpoint before making a request. The provider receives your prompt and any files you select.
 
-# Настройка
+```sh
 easy-dev-cli config init
-easy-dev-cli config add-ai openai gpt-4 --api-key-env OPENAI_API_KEY
-
-# Использование
-easy-dev-cli code "создай REST API для пользователей" --lang python
-```
-
-📚 **[Подробное руководство →](docs/quick_start.md)**
-
-## 💡 Примеры использования
-
-### Генерация кода
-```bash
-# Создание функции с потоковым выводом
-easy-dev-cli code "функция для работы с базой данных SQLite" --lang python
-
-# Сохранение в файл
-easy-dev-cli code "создай API endpoints" --output api.py --lang python
-```
-
-### Рефакторинг
-```bash
-# Улучшение существующего кода
-easy-dev-cli code refactor legacy.py "добавь type hints и улучши производительность"
-
-# Безопасный рефакторинг с резервной копией
-easy-dev-cli code refactor main.py "оптимизируй алгоритм" --backup
-```
-
-### Тестирование
-```bash
-# Генерация unit-тестов
-easy-dev-cli code test calculator.py --framework pytest
-
-# Тесты для конкретной функции
-easy-dev-cli code test utils.py --function "parse_config" --output test_utils.py
-```
-
-## 🎯 Ключевые особенности
-
-### Умное продолжение
-```
-⚠️  Ответ кажется неполным (Незакрытый блок кода)
-🔄 Продолжить генерацию? [Y/n]: y
-⏳ Продолжаю генерацию...
-```
-
-Easy Dev CLI автоматически обнаруживает неполные ответы и предлагает их продолжить:
-- Незакрытые блоки кода
-- Незавершенные функции и классы
-- Обрывы в примерах использования
-
-### Интерактивные подтверждения
-```bash
-🔍 Превью изменений:
-==================================================
-def improved_function(data: List[str]) -> Dict[str, int]:
-    # Улучшенная версия с type hints
-    ...
-
-Применить изменения? [y/N]: y
-✅ Файл обновлен: utils.py
-```
-
-### Гибкая конфигурация
-```bash
-# Управление моделями
+easy-dev-cli config add-ai example --type api-based --url https://example.invalid/v1/chat/completions --model-name model-id --api-key-env EASY_DEV_API_KEY
+easy-dev-cli config set-default example
 easy-dev-cli config list-ai
-easy-dev-cli config add-ai anthropic claude-3 --api-key-env ANTHROPIC_KEY
-easy-dev-cli config set-default-ai claude-3
-
-# Системные промпты
-easy-dev-cli config set-system-prompt gpt-4 --prompt "Отвечай кратко и с примерами"
 ```
 
-## 🏗️ Архитектура
+Replace the example URL and model ID with values from a provider that supports the OpenAI Chat Completions format. Set `EASY_DEV_API_KEY` privately in your shell. Keep secrets and customer data out of prompts and files. Model calls may incur charges.
 
-```
-Easy Dev CLI
-├── 🧠 AI Providers         # Интеграция с ИИ-сервисами
-│   ├── OpenAI (GPT-4/3.5)
-│   └── Extensible API
-├── ⚙️  Configuration        # Управление настройками  
-│   ├── Global config
-│   └── Project config
-├── 🛠️  Commands            # CLI команды
-│   ├── Code generation
-│   ├── Refactoring
-│   ├── Testing
-│   └── Documentation
-└── 🌊 Streaming            # Потоковые ответы
-    ├── Real-time output
-    ├── Continuation logic
-    └── Rich interface
+## Work on a sample file
+
+```sh
+easy-dev-cli code code "Write a Python function that normalizes whitespace" --lang python --output normalize.py
+easy-dev-cli code explain normalize.py
+easy-dev-cli code test normalize.py --framework unittest --output test_normalize.py
+easy-dev-cli code refactor normalize.py "Add type annotations" --output proposed.py
 ```
 
-## 📋 Требования
+The first `code` selects the command group. The second selects generation. Confirm the save before using the generated file. Choose a new output path for refactoring, since omitting it can overwrite the input. Review generated code before running it.
 
-- **Python**: 3.8+
-- **uv**: Для управления зависимостями (рекомендуется)
-- **API ключи**: OpenAI или другие поддерживаемые сервисы
+## Implementation
 
-## 🤝 Участие в разработке
+- [Commands](easydev/commands/code_commands.py) handle generation, refactoring, review, debugging, explanations, tests and documentation.
+- [Provider](easydev/ai_providers/openai.py) supports streamed and non-streamed API responses. The interactive shell and native local model adapters are unfinished.
+- [Tests](tests/check_cli.py) simulate streaming and check the files written by both commands. The tests also check configuration isolation.
 
-Мы приветствуем вклад в развитие проекта! 
-
-### Добавление новых ИИ-провайдеров
-1. Создайте класс, наследующий от `BaseAIProvider`
-2. Реализуйте методы `generate_text()` и `generate_text_stream()`
-3. Добавьте тесты и документацию
-
-### Расширение функционала
-- Новые CLI команды в `easydev/commands/`
-- Утилиты в `easydev/utils/`
-- Улучшения интерфейса и UX
-
-## 📄 Лицензия
-
-MIT License - см. [LICENSE](LICENSE) для деталей.
-
-## 🌟 Благодарности
-
-- **OpenAI** за API и модели GPT
-- **Rich** за красивый терминальный интерфейс  
-- **Click** за мощную CLI библиотеку
-- **UV** за быстрое управление Python-пакетами
-
----
-
-**Easy Dev CLI - ваш ИИ-помощник для эффективной разработки!** 🚀✨
+[MIT license](LICENSE) · [Russian usage guide](docs/quick_start.md)

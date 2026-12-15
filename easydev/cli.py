@@ -4,9 +4,10 @@
 """
 
 import click
-from .commands.config_commands import config_group
-from .commands.code_commands import code_group
+
 from . import __version__
+from .commands.code_commands import code_group
+from .commands.config_commands import config_group
 
 
 @click.group()

@@ -2,9 +2,9 @@
 
 import json
 import os
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Any
-from dataclasses import dataclass, asdict
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
@@ -41,14 +41,8 @@ class Config:
     """Основная конфигурация приложения."""
 
     default_ai: Optional[str] = None
-    ai_models: List[AIModelConfig] = None
-    cli_settings: CLISettings = None
-
-    def __post_init__(self):
-        if self.ai_models is None:
-            self.ai_models = []
-        if self.cli_settings is None:
-            self.cli_settings = CLISettings()
+    ai_models: List[AIModelConfig] = field(default_factory=list)
+    cli_settings: CLISettings = field(default_factory=CLISettings)
 
 
 class ConfigManager:
@@ -260,12 +254,8 @@ class ConfigManager:
         Returns:
             Путь к созданному файлу конфигурации
         """
-        if project_dir is None:
-            project_dir = Path.cwd()
-        else:
-            project_dir = Path(project_dir)
-
-        project_config_dir = project_dir / ".easy-dev"
+        project_path = Path.cwd() if project_dir is None else Path(project_dir)
+        project_config_dir = project_path / ".easy-dev"
         project_config_file = project_config_dir / "config.json"
 
         # Создание директории
@@ -335,6 +325,7 @@ class ConfigManager:
         Returns:
             True если проектная конфигурация найдена/создана, False иначе
         """
+        project_config_path: Optional[Path]
         if project_dir:
             project_config_path = Path(project_dir) / ".easy-dev" / "config.json"
         else:

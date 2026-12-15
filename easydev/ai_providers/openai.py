@@ -1,11 +1,12 @@
 """OpenAI провайдер для Easy Dev CLI."""
 
-import requests
 import json
-import asyncio
+from typing import Any, AsyncGenerator, Dict, List
+
 import aiohttp
-from typing import Dict, Any, List, Optional, AsyncGenerator
-from .base import BaseAIProvider, AIResponse, AIMessage
+import requests
+
+from .base import AIMessage, AIResponse, BaseAIProvider
 
 
 class OpenAIProvider(BaseAIProvider):
@@ -70,9 +71,9 @@ class OpenAIProvider(BaseAIProvider):
             )
 
         except requests.exceptions.RequestException as e:
-            raise Exception(f"Ошибка запроса к OpenAI API: {e}")
+            raise Exception(f"Ошибка запроса к OpenAI API: {e}") from e
         except KeyError as e:
-            raise Exception(f"Неожиданный формат ответа от OpenAI API: {e}")
+            raise Exception(f"Неожиданный формат ответа от OpenAI API: {e}") from e
 
     def generate_text(self, prompt: str, **kwargs) -> AIResponse:
         """Генерация текста по промпту.
@@ -159,8 +160,8 @@ class OpenAIProvider(BaseAIProvider):
             ) as response:
                 response.raise_for_status()
 
-                async for line in response.content:
-                    line = line.decode("utf-8").strip()
+                async for raw_line in response.content:
+                    line = raw_line.decode("utf-8").strip()
 
                     if line.startswith("data: "):
                         data_str = line[6:]  # Убираем 'data: '

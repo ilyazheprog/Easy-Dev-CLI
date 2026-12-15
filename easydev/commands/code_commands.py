@@ -1,18 +1,21 @@
 """Команды для работы с кодом."""
 
-import click
 import os
-from typing import Optional, List
-from ..config_manager import ConfigManager
+from typing import List, Optional
+
+import click
+
+from ..ai_providers.base import AIResponse
 from ..ai_providers.openai import OpenAIProvider
+from ..config_manager import ConfigManager
 from ..utils.file_utils import (
+    extract_code_from_response,
     read_file_content,
     write_file_content,
-    extract_code_from_response,
 )
 from ..utils.response_utils import (
-    is_response_incomplete,
     create_continuation_prompt,
+    is_response_incomplete,
     merge_continued_response,
 )
 
@@ -46,7 +49,7 @@ def get_ai_provider(config_manager: ConfigManager, ai_name: Optional[str] = None
         api_key = config_manager.get_api_key(model_config)
         if not api_key:
             raise click.ClickException(
-                f"API ключ не найден. Укажите --api-key или --api-key-env при добавлении модели"
+                "API ключ не найден. Укажите --api-key или --api-key-env при добавлении модели"
             )
 
         return OpenAIProvider(model_config.__dict__, api_key)
@@ -120,6 +123,7 @@ def code(
         if use_streaming:
             # Потоковый режим
             import asyncio
+
             from rich.console import Console
             from rich.live import Live
             from rich.text import Text
@@ -188,13 +192,7 @@ def code(
             # Запуск потокового режима
             response_content = asyncio.run(stream_generation())
 
-            # Создаем фиктивный ответ для совместимости
-            class StreamResponse:
-                def __init__(self, content):
-                    self.content = content
-                    self.usage = None
-
-            response = StreamResponse(response_content)
+            response = AIResponse(content=response_content)
         else:
             # Обычный режим
             response = provider.generate_code(full_prompt, language=lang)
@@ -244,7 +242,7 @@ def code(
     except click.ClickException:
         raise
     except Exception as e:
-        raise click.ClickException(f"Ошибка генерации кода: {e}")
+        raise click.ClickException(f"Ошибка генерации кода: {e}") from e
 
 
 @code_group.command()
@@ -294,6 +292,7 @@ def refactor(
         if use_streaming:
             # Потоковый режим
             import asyncio
+
             from rich.console import Console
             from rich.live import Live
             from rich.text import Text
@@ -317,12 +316,7 @@ def refactor(
             # Запуск потокового режима
             response_content = asyncio.run(stream_refactoring())
 
-            # Создаем фиктивный ответ для совместимости
-            class StreamResponse:
-                def __init__(self, content):
-                    self.content = content
-
-            response = StreamResponse(response_content)
+            response = AIResponse(content=response_content)
         else:
             # Обычный режим
             response = provider.refactor_code(original_code, prompt)
@@ -390,7 +384,7 @@ def refactor(
     except click.ClickException:
         raise
     except Exception as e:
-        raise click.ClickException(f"Ошибка рефакторинга: {e}")
+        raise click.ClickException(f"Ошибка рефакторинга: {e}") from e
 
 
 @code_group.command()
@@ -435,7 +429,7 @@ def debug(file_path: str, log: Optional[str], ai: Optional[str]):
     except click.ClickException:
         raise
     except Exception as e:
-        raise click.ClickException(f"Ошибка отладки: {e}")
+        raise click.ClickException(f"Ошибка отладки: {e}") from e
 
 
 @code_group.command()
@@ -467,11 +461,11 @@ def explain(file_path: str, lines: Optional[str], ai: Optional[str]):
             except ValueError:
                 raise click.ClickException(
                     "Неверный формат диапазона строк. Используйте формат: 10-20"
-                )
+                ) from None
             except IndexError:
                 raise click.ClickException(
                     "Указанный диапазон строк выходит за границы файла"
-                )
+                ) from None
         else:
             code = full_code
             click.echo(f"📖 Объясняю весь файл {file_path}")
@@ -492,7 +486,7 @@ def explain(file_path: str, lines: Optional[str], ai: Optional[str]):
     except click.ClickException:
         raise
     except Exception as e:
-        raise click.ClickException(f"Ошибка объяснения кода: {e}")
+        raise click.ClickException(f"Ошибка объяснения кода: {e}") from e
 
 
 @code_group.command()
@@ -537,7 +531,7 @@ def review(file_path: str, guidelines: Optional[str], ai: Optional[str]):
     except click.ClickException:
         raise
     except Exception as e:
-        raise click.ClickException(f"Ошибка код-ревью: {e}")
+        raise click.ClickException(f"Ошибка код-ревью: {e}") from e
 
 
 @code_group.command()
@@ -587,6 +581,7 @@ def test(
         if use_streaming:
             # Потоковый режим
             import asyncio
+
             from rich.console import Console
             from rich.live import Live
             from rich.text import Text
@@ -617,12 +612,7 @@ def test(
             # Запуск потокового режима
             response_content = asyncio.run(stream_test_generation())
 
-            # Создаем фиктивный ответ для совместимости
-            class StreamResponse:
-                def __init__(self, content):
-                    self.content = content
-
-            response = StreamResponse(response_content)
+            response = AIResponse(content=response_content)
         else:
             # Обычный режим
             response = provider.generate_tests(code, framework)
@@ -670,7 +660,7 @@ def test(
     except click.ClickException:
         raise
     except Exception as e:
-        raise click.ClickException(f"Ошибка генерации тестов: {e}")
+        raise click.ClickException(f"Ошибка генерации тестов: {e}") from e
 
 
 @code_group.command()
@@ -712,4 +702,4 @@ def doc(file_path: str, lang: Optional[str], output: Optional[str], ai: Optional
     except click.ClickException:
         raise
     except Exception as e:
-        raise click.ClickException(f"Ошибка генерации документации: {e}")
+        raise click.ClickException(f"Ошибка генерации документации: {e}") from e

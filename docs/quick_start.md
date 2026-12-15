@@ -4,8 +4,8 @@
 
 1. Клонируйте репозиторий:
 ```bash
-git clone <repository-url>
-cd easy_dev_cli
+git clone https://github.com/ilyazheprog/Easy-Dev-CLI.git
+cd Easy-Dev-CLI
 ```
 
 2. Установите зависимости с помощью uv:
@@ -511,16 +511,16 @@ ANTHROPIC_API_KEY=your-anthropic-key-here
 ### Генерация кода (потоковый режим по умолчанию)
 ```bash
 # Простая генерация
-easy-dev-cli code "напиши функцию для сортировки списка" --lang python
+easy-dev-cli code code "напиши функцию для сортировки списка" --lang python
 
 # С контекстом
-easy-dev-cli code "добавь логирование в эту функцию" --context main.py --output updated_main.py
+easy-dev-cli code code "добавь логирование в эту функцию" --context main.py --output updated_main.py
 
 # Сохранение в файл с подтверждением
-easy-dev-cli code "создай REST API для пользователей" --lang python --output api.py
+easy-dev-cli code code "создай REST API для пользователей" --lang python --output api.py
 
 # Сохранение без подтверждений (автоматически)
-easy-dev-cli code "создай утилиты" --lang python --output utils.py --force
+easy-dev-cli code code "создай утилиты" --lang python --output utils.py --force
 
 # Отключение потокового режима (если нужен обычный режим)
 uv run python main.py code code "создай функцию" --lang python --no-stream
@@ -601,7 +601,7 @@ uv run python main.py code test file.py --no-stream
 **Автоматическое продолжение:**
 ```bash
 # Автоматически продолжать генерацию без вопросов при обрыве
-easy-dev-cli code "сложная функция" --auto-continue
+easy-dev-cli code code "сложная функция" --auto-continue
 ```
 
 ### Механика продолжения генерации
@@ -653,7 +653,7 @@ easy-dev-cli doc my_class.py --lang python --output docs.md
 
 ### Пример 1: Создание простой функции
 ```bash
-easy-dev-cli code "функция для проверки валидности email адреса" \
+easy-dev-cli code code "функция для проверки валидности email адреса" \
   --lang python \
   --output email_validator.py
 ```
@@ -685,5 +685,5 @@ easy-dev-cli config remove-ai old-model
 
 ### Использование конкретной модели
 ```bash
-easy-dev-cli code "test prompt" --ai gpt-3.5-turbo
+easy-dev-cli code code "test prompt" --ai gpt-3.5-turbo
 ```

@@ -1,10 +1,12 @@
 """Команды для управления конфигурацией ИИ."""
 
-import click
 from pathlib import Path
 from typing import Optional
-from ..config_manager import ConfigManager, AIModelConfig
+
+import click
+
 from ..ai_providers.openai import OpenAIProvider
+from ..config_manager import AIModelConfig, ConfigManager
 
 
 @click.group()
@@ -194,7 +196,7 @@ def test_ai(name: Optional[str]):
             api_key = config_manager.get_api_key(model_config)
             if not api_key:
                 click.echo(
-                    f"❌ Ошибка: API ключ не найден. Укажите --api-key или --api-key-env при добавлении модели",
+                    "❌ Ошибка: API ключ не найден. Укажите --api-key или --api-key-env при добавлении модели",
                     err=True,
                 )
                 return
